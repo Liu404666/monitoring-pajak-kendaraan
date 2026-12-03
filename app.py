@@ -1,9 +1,10 @@
 """Lapisan API: menerima request HTTP dan mengembalikan JSON."""
 from flask import Flask, jsonify, request
-
+from errors import daftarkan_error_handler
 from service import KendaraanService
 
 app = Flask(__name__)
+daftarkan_error_handler(app)
 service = KendaraanService()
 
 # Data contoh (fiktif) agar aplikasi tidak kosong saat demo
@@ -49,6 +50,5 @@ def hapus(plat):
 def ringkasan():
     return jsonify(data=service.ringkasan())
 
-
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5001)
+    app.run(host="127.0.0.1", port=5001)
