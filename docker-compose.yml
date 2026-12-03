@@ -1,0 +1,8 @@
+services:
+  web:
+    build: .
+    image: pajak-api
+    container_name: pajak
+    ports:
+      - "5001:5001"
+    restart: unless-stopped
