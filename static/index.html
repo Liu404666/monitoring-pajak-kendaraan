@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitoring Pajak Kendaraan Dinas</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: auto; padding: 16px; }
+    input, select, button { padding: 8px; margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+    .tabel { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Monitoring Pajak Kendaraan Dinas</h1>
+  <form id="form">
+    <input name="plat" placeholder="Plat">
+    <input name="merek" placeholder="Merek">
+    <select name="jenis"><option value="roda2">Roda 2</option><option value="roda4">Roda 4</option></select>
+    <input name="nilai_jual" type="number" placeholder="Nilai jual">
+    <input name="jatuh_tempo" type="date">
+    <button>Tambah</button>
+  </form>
+  <p id="pesan" role="status"></p>
+  <div class="tabel">
+    <table>
+      <thead><tr><th>Plat</th><th>Merek</th><th>Pajak (Rp)</th><th>Jatuh tempo</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody id="isi"></tbody>
+    </table>
+  </div>
+<script>
+const form = document.getElementById("form");
+const isi = document.getElementById("isi");
+const pesan = document.getElementById("pesan");
+
+function tampilkanPesan(teks) { pesan.textContent = teks; }
+
+// Satu fungsi untuk semua request, lengkap dengan try-catch
+async function panggilApi(url, opsi) {
+  let respons;
+  try {
+    respons = await fetch(url, opsi);
+  } catch (e) {
+    throw new Error("Koneksi ke server gagal. Pastikan server berjalan.");
+  }
+  const hasil = await respons.json().catch(() => ({}));
+  if (!respons.ok) {
+    throw new Error(`Error ${respons.status}: ${hasil.error || "tidak diketahui"}`);
+  }
+  return hasil;
+}
+
+async function muatData() {
+  try {
+    const { data } = await panggilApi("/api/kendaraan");
+    isi.replaceChildren();
+    for (const k of data) {
+      const baris = isi.insertRow();
+      for (const nilai of [k.plat, k.merek, k.pajak.toLocaleString("id-ID"), k.jatuh_tempo, k.status]) {
+        baris.insertCell().textContent = nilai;   // textContent mencegah XSS
+      }
+      const tombol = document.createElement("button");
+      tombol.textContent = "Hapus";
+      tombol.onclick = () => hapusData(k.plat);
+      baris.insertCell().append(tombol);
+    }
+  } catch (e) { tampilkanPesan(e.message); }
+}
+
+async function hapusData(plat) {
+  try {
+    const hasil = await panggilApi(`/api/kendaraan/${encodeURIComponent(plat)}`, { method: "DELETE" });
+    tampilkanPesan(hasil.pesan);
+    await muatData();
+  } catch (e) { tampilkanPesan(e.message); }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = Object.fromEntries(new FormData(form));
+  body.nilai_jual = body.nilai_jual === "" ? "" : Number(body.nilai_jual);
+  try {
+    await panggilApi("/api/kendaraan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    form.reset();
+    tampilkanPesan("Data berhasil ditambahkan");
+    await muatData();
+  } catch (e) { tampilkanPesan(e.message); }
+});
+
+muatData();
+</script>
+</body>
+</html>
